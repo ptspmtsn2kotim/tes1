@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Absensi Harian Siswa - MTsN 2 Kotim</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='%230ea5e9' viewBox='0 0 24 24'%3E%3Cpath d='M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 8V5z'/%3E%3C/svg%3E" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: '#0ea5e9',
+              dark: '#0b1726'
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      .scanner-frame {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 70%;
+        height: 50%;
+        transform: translate(-50%, -50%);
+        border: 3px solid rgba(14,165,233,0.8);
+        border-radius: 16px;
+        box-shadow: 0 0 0 9999px rgba(0,0,0,0.4);
+      }
+      .scanner-line {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 70%;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, #0ea5e9, transparent);
+        animation: scan 2s linear infinite;
+      }
+      @keyframes scan {
+        0% { top: calc(50% - 25%); opacity: 0; }
+        30% { opacity: 1; }
+        100% { top: calc(50% + 25%); opacity: 0; }
+      }
+    </style>
+    <!-- Vendor libs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <header class="sticky top-0 z-20 bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+      <img id="appLogo" class="h-10 w-10 rounded object-cover border border-slate-200" alt="Logo" />
+      <div>
+        <h1 id="appTitle" class="text-xl font-semibold text-slate-900">Absensi Harian Siswa</h1>
+        <p id="appSubtitle" class="text-sm text-slate-500">MTsN 2 Kotim • Tahun Ajaran 2026/2027</p>
+      </div>
+      <div class="ml-auto flex items-center gap-2">
+        <button id="btnHelp" class="px-3 py-2 rounded-md border border-slate-200 hover:bg-slate-100 text-sm">Bantuan</button>
+        <a id="btnRepo" href="#" class="hidden px-3 py-2 rounded-md bg-primary text-white text-sm hover:brightness-95">Dokumentasi</a>
+      </div>
+    </div>
+    <nav class="max-w-7xl mx-auto px-4">
+      <ul class="flex flex-wrap gap-2">
+        <li><button data-tab="tab-scan" class="tab-btn px-3 py-2 rounded-t-md border-x border-t border-slate-200 bg-white text-primary font-medium">QR Scan</button></li>
+        <li><button data-tab="tab-manual" class="tab-btn px-3 py-2 rounded-t-md border-x border-t border-slate-200 text-slate-600 hover:text-slate-900">Input Manual</button></li>
+        <li><button data-tab="tab-students" class="tab-btn px-3 py-2 rounded-t-md border-x border-t border-slate-200 text-slate-600 hover:text-slate-900">Data Siswa</button></li>
+        <li><button data-tab="tab-reports" class="tab-btn px-3 py-2 rounded-t-md border-x border-t border-slate-200 text-slate-600 hover:text-slate-900">Laporan Harian</button></li>
+        <li><button data-tab="tab-recap" class="tab-btn px-3 py-2 rounded-t-md border-x border-t border-slate-200 text-slate-600 hover:text-slate-900">Rekapitulasi</button></li>
+        <li><button data-tab="tab-profiles" class="tab-btn px-3 py-2 rounded-t-md border-x border-t border-slate-200 text-slate-600 hover:text-slate-900">Profil Siswa</button></li>
+        <li><button data-tab="tab-settings" class="tab-btn px-3 py-2 rounded-t-md border-x border-t border-slate-200 text-slate-600 hover:text-slate-900">Pengaturan</button></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <!-- QR Scan -->
+    <section id="tab-scan" class="tab-panel">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2">
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-semibold text-slate-800">Pemindai QR Code</h2>
+              <div class="flex gap-2">
+                <button id="btnStartScan" class="px-3 py-2 rounded-md bg-primary text-white text-sm hover:brightness-95">Mulai</button>
+                <button id="btnStopScan" class="px-3 py-2 rounded-md border border-slate-200 text-slate-700 text-sm hover:bg-slate-100" disabled>Berhenti</button>
+                <button id="btnSwitchCam" class="px-3 py-2 rounded-md border border-slate-200 text-slate-700 text-sm hover:bg-slate-100" disabled>Ganti Kamera</button>
+              </div>
+            </div>
+            <div class="relative bg-black rounded-lg overflow-hidden" style="aspect-ratio: 16/10;">
+              <video id="qrVideo" class="w-full h-full object-cover" muted playsinline></video>
+              <canvas id="qrCanvas" class="hidden"></canvas>
+              <div id="scannerOverlay" class="hidden">
+                <div class="scanner-frame"></div>
+                <div class="scanner-line"></div>
+              </div>
+            </div>
+            <p class="text-xs text-slate-500 mt-2">Pastikan pencahayaan cukup. Kodepan QR harus berisi: STUDENT:<ID> atau NAMA:<Nama>. FormatQR: QR-SMP3-<ID> sangat disarankan.</p>
+          </div>
+        </div>
+        <div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <h2 class="font-semibold text-slate-800 mb-3">Status Pemindai</h2>
+            <div id="scanStatus" class="text-sm text-slate-600">Kamera belum dimulai.</div>
+            <div id="scanLog" class="mt-4 space-y-2 max-h-72 overflow-auto pr-1">
+              <!-- Recent scans -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Manual Input -->
+    <section id="tab-manual" class="tab-panel hidden">
+      <div class="bg-white border border-slate-200 rounded-lg p-4">
+        <h2 class="font-semibold text-slate-800 mb-3">Input Kehadiran Manual</h2>
+        <form id="formManual" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="md:col-span-2">
+            <label class="block text-sm font-medium text-slate-700 mb-1">Cari Siswa</label>
+            <input id="manualSearch" type="text" class="w-full border border-slate-300 rounded-md px-3 py-2" placeholder="Ketik nama atau ID..." autocomplete="off"/>
+            <div id="manualSuggestions" class="hidden mt-1 border border-slate-200 rounded-md bg-white shadow max-h-56 overflow-auto"></div>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Status</label>
+            <select id="manualStatus" class="w-full border border-slate-300 rounded-md px-3 py-2">
+              <option value="Hadir">Hadir</option>
+              <option value="Sakit">Sakit</option>
+              <option value="Izin">Izin</option>
+              <option value="Alfa">Alfa</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Waktu</label>
+            <input id="manualTime" type="datetime-local" class="w-full border border-slate-300 rounded-md px-3 py-2"/>
+          </div>
+          <input id="manualStudentId" type="hidden"/>
+          <div class="md:col-span-4 flex gap-2">
+            <button type="submit" class="px-4 py-2 rounded-md bg-primary text-white text-sm hover:brightness-95">Simpan</button>
+            <button type="reset" class="px-4 py-2 rounded-md border border-slate-200 text-sm hover:bg-slate-100">Reset</button>
+          </div>
+        </form>
+        <div class="mt-4">
+          <h3 class="font-medium text-slate-800 mb-2">Log Hari Ini</h3>
+          <div class="overflow-auto">
+            <table class="min-w-full text-sm">
+              <thead>
+                <tr class="text-left border-b border-slate-200">
+                  <th class="py-2">Waktu</th>
+                  <th class="py-2">Nama</th>
+                  <th class="py-2">Kelas</th>
+                  <th class="py-2">Status</th>
+                  <th class="py-2">Via</th>
+                </tr>
+              </thead>
+              <tbody id="manualTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Students -->
+    <section id="tab-students" class="tab-panel hidden">
+      <div class="bg-white border border-slate-200 rounded-lg p-4">
+        <div class="flex flex-wrap items-center gap-3 mb-4">
+          <button id="btnAddStudent" class="px-3 py-2 rounded-md bg-primary text-white text-sm hover:brightness-95">Tambah Siswa</button>
+          <button id="btnExportStudents" class="px-3 py-2 rounded-md border border-slate-200 text-sm hover:bg-slate-100">Ekspor Excel</button>
+          <button id="btnImportStudents" class="px-3 py-2 rounded-md border border-slate-200 text-sm hover:bg-slate-100">Impor Excel</button>
+          <input id="importStudentsFile" type="file" accept=".xlsx,.xls" class="hidden" />
+          <div class="ml-auto flex gap-2">
+            <select id="filterKelas" class="border border-slate-300 rounded-md px-3 py-2 text-sm">
+              <option value="">Semua Kelas</option>
+            </select>
+            <input id="searchStudent" type="text" class="border border-slate-300 rounded-md px-3 py-2 text-sm" placeholder="Cari nama/ID..." />
+          </div>
+        </div>
+        <div class="overflow-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="text-left border-b border-slate-200">
+                <th class="py-2">Foto</th>
+                <th class="py-2">ID</th>
+                <th class="py-2">Nama</th>
+                <th class="py-2">Kelas</th>
+                <th class="py-2">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="studentsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Modal Add/Edit Student -->
+      <div id="studentModal" class="hidden fixed inset-0 bg-black/40 items-center justify-center p-4">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl">
+          <div class="flex items-center justify-between border-b border-slate-200 p-4">
+            <h3 id="studentModalTitle" class="font-semibold">Tambah Siswa</h3>
+            <button id="closeStudentModal" class="text-slate-500 hover:text-slate-800">&times;</button>
+          </div>
+          <form id="studentForm" class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input type="hidden" id="studentIdOrig" />
+            <div>
+              <label class="block text-sm font-medium mb-1">ID Siswa</label>
+              <input id="studentId" required class="w-full border border-slate-300 rounded-md px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Nama</label>
+              <input id="studentName" required class="w-full border border-slate-300 rounded-md px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Kelas</label>
+              <input id="studentClass" required class="w-full border border-slate-300 rounded-md px-3 py-2" placeholder="7A, 8B, 9C, ..."/>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Foto</label>
+              <input id="studentPhoto" type="file" accept="image/*" class="w-full border border-slate-300 rounded-md px-3 py-2"/>
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-sm font-medium mb-1">Catatan Pelatih</label>
+              <textarea id="studentNotes" rows="3" class="w-full border border-slate-300 rounded-md px-3 py-2"></textarea>
+            </div>
+            <div class="md:col-span-2 flex gap-2">
+              <button type="submit" class="px-4 py-2 rounded-md bg-primary text-white text-sm hover:brightness-95">Simpan</button>
+              <button type="button" id="deleteStudentBtn" class="px-4 py-2 rounded-md border border-red-300 text-red-600 text-sm hover:bg-red-50 hidden">Hapus</button>
+              <button type="button" id="cancelStudentBtn" class="px-4 py-2 rounded-md border border-slate-200 text-sm hover:bg-slate-100">Batal</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reports -->
+    <section id="tab-reports" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 space-y-4">
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="flex items-center gap-3 mb-3">
+              <input id="reportDate" type="date" class="border border-slate-300 rounded-md px-3 py-2"/>
+              <button id="btnRefreshReport" class="px-3 py-2 rounded-md border border-slate-200 text-sm hover:bg-slate-100">Refresh</button>
+              <button id="btnExportReportExcel" class="px-3 py-2 rounded-md border border-slate-200 text-sm hover:bg-slate-100">Ekspor Excel</button>
+              <button id="btnCopyReportLog" class="px-3 py-2 rounded-md border border-slate-200 text-sm hover:bg-slate-100">Salin Log</button>
+            </div>
+            <div class="overflow-auto">
+              <table class="min-w-full text-sm">
+                <thead>
+                  <tr class="text-left border-b border-slate-200">
+                    <th class="py-2">Waktu</th>
+                    <th class="py-2">Nama</th>
+                    <th class="py-2">Kelas</th>
+                    <th class="py-2">Status</th>
+                    <th class="py-2">Via</th>
+                  </tr>
+                </thead>
+                <tbody id="reportTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <h3 class="font-semibold text-slate-800 mb-2">Realtime Log</h3>
+            <div id="liveLog" class="max-h-64 overflow-auto space-y-1 text-sm"></div>
+          </div>
+        </div>
+        <div class="space-y-4">
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <h3 class="font-semibold text-slate-800 mb-2">Statistik</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-100">
+                <div class="text-xs text-emerald-600">Hadir</div>
+                <div id="statHadir" class="text-xl font-semibold text-emerald-700">0</div>
+              </div>
+              <div class="p-3 rounded-lg bg-amber-50 border border-amber-100">
+                <div class="text-xs text-amber-600">Sakit</div>
+                <div id="statSakit" class="text-xl font-semibold text-amber-700">0</div>
+              </div>
+              <div class="p-3 rounded-lg bg-sky-50 border border-sky-100">
+                <div class="text-xs text-sky-600">Izin</div>
+                <div id="statIzin" class="text-xl font-semibold text-sky-700">0</div>
+              </div>
+              <div class="p-3 rounded-lg bg-rose-50 border border-rose-100">
+                <div class="text-xs text-rose-600">Alfa</div>
+                <div id="statAlfa" class="text-xl font-semibold text-rose-700">0</div>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <h3 class="font-semibold text-slate-800 mb-2">Diagram</h3>
+            <canvas id="reportPie" height="220"></canvas>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <h3 class="font-semibold text-slate-800 mb-2">Catatan</h3>
+            <textarea id="reportNotes" rows="4" class="w-full border border-slate-300 rounded-md px-3 py-2" placeholder="Catatan kegiatan..."></textarea>
+            <button id="btnSaveReportNotes" class="mt-2 px-3 py-2 rounded-md bg-primary text-white text-sm hover:brightness-95">Simpan Catatan</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recap -->
+    <section id="tab-recap" class="tab-panel hidden">
+      <div class="bg-white border border-slate-200 rounded-lg p-4">
+        <div class="flex flex-wrap gap-3 items-center mb-4">
+          <label class="text-sm">Dari</label>
+          <input id="recapStart" type="date" class="border border-slate-300 rounded-md px-3 py-2" />
+          <label class="text-sm">Sampai</label>
+          <input id="recapEnd" type="date" class="border border-slate-300 rounded-md px-3 py-2" />
+          <select id="recapFilterKelas" class="border border-slate-300 rounded-md px-3 py-2">
+            <option value="">Semua Kelas</option>
+          </select>
+          <button id="btnComputeRecap" class="px-3 py-2 rounded-md bg-primary text-white text-sm hover:brightness-95">Hitung</button>
+          <button id="btnExportRecap" class="px-3 py-2 rounded-md border border-slate-200 text-sm hover:bg-slate-100">Ekspor Excel</button>
+        </div>
+        <div class="overflow-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="text-left border-b border-slate-200">
+                <th class="py-2">Nama</th>
+                <th class="py-2">Kelas</th>
+                <th class="py-2">Hadir</th>
+                <th class="py-2">Sakit</th>
+                <th class="py-2">Izin</th>
+                <th class="py-2">Alfa</th>
+                <th class="py-2">Total</th>
+                <th class="py-2">% Hadir</th>
+              </tr>
+            </thead>
+            <tbody id="recapTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Profiles -->
+    <section id="tab-profiles" class="tab-panel hidden">
+      <div class="bg-white border border-slate-200 rounded-lg p-4">
+        <div class="flex items-center gap-3 mb-4">
+          <select id="profileStudent" class="border border-slate-300 rounded-md px-3 py-2"></select>
+          <button id="btnOpenProfileFromList" class="px-3 py-2 rounded-md border border-slate-200 text-sm hover:bg-slate-100">Buka</button>
+        </div>
+        <div id="profileDetail" class="hidden">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="md:col-span-1">
+              <div class="border border-slate-200 rounded-lg p-4">
+                <img id="profilePhoto" class="w-40 h-40 rounded object-cover mx-auto border border-slate-200" alt="Foto Siswa"/>
+                <h3 id="profileName" class="text-center mt-3 text-lg font-semibold"></h3>
+                <p id="profileClass" class="text-center text-slate-500"></p>
+                <p id="profileId" class="text-center text-xs text-slate-400 mt-1"></p>
+                <div class="mt-4">
+                  <label class="block text-sm font-medium mb-1">Catatan Pelatih</label>
+                  <textarea id="profileNotes" rows="4" class="w-full border border-slate-300 rounded-md px-3 py-2"></textarea>
+                  <button id="btnSaveProfileNotes" class="mt-2 px-3 py-2 rounded-md bg-primary text-white text-sm hover:brightness-95">Simpan</button>
+                </div>
+              </div>
+            </div>
+            <div class="md:col-span-2 space-y-4">
+              <div class="bg-white border border-slate-200 rounded-lg p-4">
+                <h3 class="font-semibold text-slate-800 mb-2">Radar Kemampuan</h3>
+                <canvas id="profileRadar" height="220"></canvas>
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-3 mt-3">
+                  <div>
+                    <label class="block text-sm">Dribbling</label>
+                    <input type="range" min="0" max="100" value="50" id="skillDribbling" class="w-full">
+                  </div>
+                  <div>
+                    <label class="block text-sm">Passing</label>
+                    <input type="range" min="0" max="100" value="50" id="skillPassing" class="w-full">
+                  </div>
+                  <div>
+                    <label class="block text-sm">Shooting</label>
+                    <input type="range" min="0" max="100" value="50" id="skillShooting" class="w-full">
+                  </div>
+                  <div>
+                    <label class="block text-sm">Defense</label>
+                    <input type="range" min="0" max="100" value="50" id="skillDefense" class="w-full">
+                  </div>
+                  <div>
+                    <label class="block text-sm">Speed</label>
+                    <input type="range" min="0" max="100" value="50" id="skillSpeed" class="w-full">
+                  </div>
+                  <div>
+                    <label class="block text-sm">Stamina</label>
+                    <input type="range" min="0" max="100" value="50" id="skillStamina" class="w-full">
+                  </div>
+                </div>
+                <button id="btnSaveSkills" class="mt-3 px-3 py-2 rounded-md bg-primary text-white text-sm hover:brightness-95">Simpan Skill</button>
+              </div>
+              <div class="bg-white border border-slate-200 rounded-lg p-4">
+                <h3 class="font-semibold text-slate-800 mb-2">Riwayat Kehadiran</h3>
+                <div class="overflow-auto">
+                  <table class="min-w-full text-sm">
+                    <thead>
+                      <tr class="text-left border-b border-slate-200">
+                        <th class="py-2">Tanggal</th>
+                        <th class="py-2">Status</th>
+                        <th class="py-2">Via</th>
+                      </tr>
+                    </thead>
+                    <tbody id="profileHistoryBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section id="tab-settings" class="tab-panel hidden">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white border border-slate-200 rounded-lg p-4">
+          <h3 class="font-semibold text-slate-800 mb-3">Pengaturan Aplikasi</h3>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-sm font-medium mb-1">Judul</label>
+              <input id="setTitle" class="w-full border border-slate-300 rounded-md px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Nama Sekolah</label>
+              <input id="setSchool" class="w-full border border-slate-300 rounded-md px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Tahun Ajaran</label>
+              <input id="setYear" class="w-full border border-slate-300 rounded-md px-3 py-2" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Logo</label>
+              <input id="setLogo" type="file" accept="image/*" class="w-full border border-slate-300 rounded-md px-3 py-2" />
+            </div>
+            <div class="flex gap-2">
+              <button id="btnSaveSettings" class="px-4 py-2 rounded-md bg-primary text-white text-sm hover:brightness-95">Simpan</button>
+              <button id="btnResetAll" class="px-4 py-2 rounded-md border border-red-300 text-red-600 text-sm hover:bg-red-50">Reset Semua Data</button>
+            </div>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-lg p-4">
+          <h3 class="font-semibold text-slate-800 mb-3">Integrasi Google Apps Script (Opsional)</h3>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-sm font-medium mb-1">Deployment URL (Web App)</label>
+              <input id="setGasUrl" class="w-full border border-slate-300 rounded-md px-3 py-2" placeholder="https://script.google.com/macros/s/.../exec"/>
+            </div>
+            <div class="text-xs text-slate-500">
+              Data ABSENSI akan dikirim via POST JSON ke URL ini. Fungsi sisi server diharapkan menyimpan ke Spreadsheet.
+            </div>
+            <button id="btnSaveGas" class="px-4 py-2 rounded-md border border-slate-200 text-sm hover:bg-slate-100">Simpan Integrasi</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-md shadow-lg"></div>
+
+  <script src="script.js"></script>
+<script src="https://huggingface.co/deepsite/deepsite-badge.js"></script>
+</body>
+</html>
